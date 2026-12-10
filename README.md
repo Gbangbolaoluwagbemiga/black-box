@@ -5,7 +5,7 @@ can read it: not players, not other contracts, not the developer.
 
 Built for the Zama Developer Program, Season 5: Confidential Gaming. Deployed on Ethereum Sepolia.
 
-- Live game: _link added at deploy_
+- Live game: https://nightwire-blackbox.vercel.app
 - Contract (Sepolia):
   [`0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3`](https://sepolia.etherscan.io/address/0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3)
 - Demo video: _link added at submission_
