@@ -87,7 +87,8 @@
     "verify:sepolia": "hardhat verify --network sepolia",
     "web:prep": "node scripts/prep-web.mjs",
     "web:dev": "npm run web:prep && vite --config web/vite.config.mjs",
-    "web:build": "npm run web:prep && vite build --config web/vite.config.mjs"
+    "web:build": "npm run web:prep && vite build --config web/vite.config.mjs",
+    "web:deploy": "npm run web:build && cd web/dist && vercel link --yes --project nightwire-blackbox && rm -f .env.local && vercel deploy --prod --yes"
   },
   "overrides": {
     "ws@>=7.0.0 <7.5.10": ">=7.5.10",
