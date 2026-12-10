@@ -376,7 +376,7 @@ document.addEventListener("keydown", (e) => {
     deployment = await (await fetch("./deployment.json", { cache: "no-store" })).json();
     if (deployment)
       $("#contract").innerHTML =
-        `contract <a href="${EXPLORER}/address/${deployment.address}#code" target="_blank" rel="noopener">${short(deployment.address)}</a>`;
+        `contract <a href="https://eth-sepolia.blockscout.com/address/${deployment.address}?tab=contract" target="_blank" rel="noopener">${short(deployment.address)}</a>`;
   } catch {
     deployment = null;
   }

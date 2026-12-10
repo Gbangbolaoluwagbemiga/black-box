@@ -7,7 +7,9 @@ Built for the Zama Developer Program, Season 5: Confidential Gaming. Deployed on
 
 - Live game: https://nightwire-blackbox.vercel.app
 - Contract (Sepolia):
-  [`0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3`](https://sepolia.etherscan.io/address/0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3)
+  [`0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3`](https://eth-sepolia.blockscout.com/address/0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3?tab=contract),
+  source verified (exact match) on
+  [Sourcify](https://repo.sourcify.dev/11155111/0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3) and Blockscout
 - Demo video: _link added at submission_
 
 ## The idea
