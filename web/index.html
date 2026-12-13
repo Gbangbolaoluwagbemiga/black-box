@@ -72,7 +72,7 @@
       <section class="band split reveal">
         <div>
           <h2>The chain holds ciphertext. <span>You hold the key.</span></h2>
-          <p class="lead">Every hit point, every card and every boss decision is computed on encrypted numbers with Zama FHE. Your wallet can decrypt only what's yours.</p>
+          <p class="lead">Every hit point, every card, every boss decision and even your own moves are encrypted numbers with Zama FHE. Your wallet can decrypt only what's yours.</p>
         </div>
         <div class="seen">
           <div class="seenHead"><span class="lbl">WHAT THE CHAIN STORES</span><span class="lbl">WHAT YOU SEE</span></div>
@@ -80,6 +80,7 @@
           <div class="seenRow"><code class="scr"></code><span><b>Boss HP</b> 765 <i>· only you</i></span></div>
           <div class="seenRow"><code class="scr"></code><span><b>Your hand</b> ROCKET · PULSE · SHELL <i>· only you</i></span></div>
           <div class="seenRow"><code class="scr"></code><span><b>Next move</b> sealed, until you RECON</span></div>
+          <div class="seenRow"><code class="scr"></code><span><b>Your move</b> sealed in your browser <i>· nobody can copy it</i></span></div>
           <div class="seenRow pub"><code>1425</code><span><b>Score</b> public, proven by Zama's KMS</span></div>
         </div>
       </section>
@@ -160,6 +161,7 @@
         <li><b>The boss decides in FHE.</b> Each round the contract computes the boss's move homomorphically from the mind, the round, a hidden CHARGE latch and its encrypted HP. Below 30% HP its SALVOs turn into SHIELDs.</li>
         <li><b>Hidden draw order.</b> Today's deck is a <code>euint32</code>. When you draw, the contract grants your address the right to decrypt that card, and only that card.</li>
         <li><b>RECON is selective disclosure.</b> Spend a turn on RECON and the contract calls <code>FHE.allow(nextMove, you)</code>. Nobody else gets to see it.</li>
+        <li><b>Sealed moves.</b> Your order and the card you spend are encrypted in your browser and sent as a ciphertext with a proof bound to your wallet. The explorer shows only a handle, so nobody can copy today's best line, and nobody can replay your ciphertext from another address.</li>
         <li><b>Proven scores.</b> When the fight ends, only [fight over, score] are made publicly decryptable. Zama's KMS decrypts and signs them, and <code>settle()</code> checks the signatures on-chain before the leaderboard accepts the score.</li>
       </ol>
       <p class="sub">Moves: BARRAGE 90 (a SHIELD soaks 75%) · FOCUS FIRE 60, or 90 through a SHIELD · EMP 25, cancels a STRIKE and drains a CHARGE · FIELD REPAIR +85 base · RECON decrypt the next move. Boss: STRIKE 110 (230 when charged) · SHIELD · CHARGE · SALVO 60, which an EMP can't stop. 12 rounds; only a kill scores.</p>

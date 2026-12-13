@@ -7,8 +7,8 @@ Built for the Zama Developer Program, Season 5: Confidential Gaming. Deployed on
 
 - Live game: https://blackbox-zama.vercel.app
 - Contract (Sepolia):
-  [`0x6cd114704e635103e62F207316c9FAfd7bB74533`](https://eth-sepolia.blockscout.com/address/0x6cd114704e635103e62F207316c9FAfd7bB74533?tab=contract),
-  source verified on [Sourcify](https://repo.sourcify.dev/11155111/0x6cd114704e635103e62F207316c9FAfd7bB74533) and
+  [`0x81d928FB0B0B861f5E269F3B85D62B04d9C75Ecf`](https://eth-sepolia.blockscout.com/address/0x81d928FB0B0B861f5E269F3B85D62B04d9C75Ecf?tab=contract),
+  source verified on [Sourcify](https://repo.sourcify.dev/11155111/0x81d928FB0B0B861f5E269F3B85D62B04d9C75Ecf) and
   Blockscout
 - Demo video: _link added at submission_
 
@@ -20,16 +20,18 @@ see everything and could rig it.
 
 Black Box puts the boss's brain where nobody can read it:
 
-| Hidden with FHE         | How                                                                                                                                                                                                                           |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **The boss's mind**     | At the first fight of each UTC day the contract calls `FHE.randEuint16()`. The mind is a 16-bit rhythm of 8 moves. It exists only as a ciphertext.                                                                            |
-| **The boss's decision** | Each round the contract computes the boss's next move homomorphically: the mind is shifted by the round, a hidden CHARGE latch forces a STRIKE, and an encrypted HP check turns SALVOs into SHIELDs when the boss is wounded. |
-| **The draw order**      | The day's munitions deck is a `euint32` from `FHE.randEuint32()`. Drawing a card grants your address decryption rights to that card only. Nobody can peek ahead, and nobody can stack the deck.                               |
-| **Intel**               | RECON is selective disclosure as a game mechanic: the contract calls `FHE.allow(nextMove, you)`. Only you can decrypt it.                                                                                                     |
-| **Every number**        | Hit points, damage, the matching-card bonus and the score are all computed on encrypted values.                                                                                                                               |
+| Hidden with FHE         | How                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **The boss's mind**     | At the first fight of each UTC day the contract calls `FHE.randEuint16()`. The mind is a 16-bit rhythm of 8 moves. It exists only as a ciphertext.                                                                                                                                                                                                                                                                                   |
+| **The boss's decision** | Each round the contract computes the boss's next move homomorphically: the mind is shifted by the round, a hidden CHARGE latch forces a STRIKE, and an encrypted HP check turns SALVOs into SHIELDs when the boss is wounded.                                                                                                                                                                                                        |
+| **The draw order**      | The day's munitions deck is a `euint32` from `FHE.randEuint32()`. Drawing a card grants your address decryption rights to that card only. Nobody can peek ahead, and nobody can stack the deck.                                                                                                                                                                                                                                      |
+| **Intel**               | RECON is selective disclosure as a game mechanic: the contract calls `FHE.allow(nextMove, you)`. Only you can decrypt it.                                                                                                                                                                                                                                                                                                            |
+| **Your moves**          | Each order and the card it spends are encrypted in the browser (`createEncryptedInput().add8(action + 4·slot)`) and enter the contract through `FHE.fromExternal` with a ZK input proof bound to the player's address. The transaction shows only a ciphertext handle and a public RECON flag, so a later player can't read the day's winning line off the explorer, and copying the ciphertext into another wallet's fight reverts. |
+| **Every number**        | Hit points, damage, the matching-card bonus and the score are all computed on encrypted values.                                                                                                                                                                                                                                                                                                                                      |
 
 Because the mind is the same for everyone that day, the leaderboard is fair: every player faces the same hidden boss and
-the same deck, and each gets three attempts to work out its rhythm.
+the same deck, and each gets three attempts to work out its rhythm. That only works because moves are sealed too: with
+plaintext moves, anyone could replay the leader's transactions and tie the top score.
 
 ## Proven scores
 

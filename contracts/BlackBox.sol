@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {FHE, ebool, euint8, euint16, euint32} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint16, euint32, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
 /// @title Black Box
@@ -15,6 +15,8 @@ import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 ///  - the day's deck. A player can decrypt only the cards they have actually drawn.
 ///  - the boss's intent for the coming round, unless the player spends the turn on RECON, which grants
 ///    that player (and only that player) the right to decrypt it
+///  - every move a player makes and every card they spend: moves arrive as encrypted inputs with a proof
+///    bound to the sender, so the day's winning line can't be read off the explorer or replayed
 ///  - every hit point, damage roll and score, all computed homomorphically
 /// Only the final score and the "fight over" flag are ever made public, and the leaderboard accepts them
 /// only with a KMS decryption proof verified on-chain.
@@ -83,11 +85,10 @@ contract BlackBox is ZamaEthereumConfig {
 
     event DayOpened(uint32 indexed day, uint8 bossType);
     event FightStarted(uint256 indexed id, address indexed player, uint32 indexed day);
-    event RoundPlayed(uint256 indexed id, uint8 round, uint8 action, uint8 slot);
+    event RoundPlayed(uint256 indexed id, uint8 round, bool scout);
     event Settled(uint256 indexed id, address indexed player, uint32 indexed day, uint16 score);
 
     error NotYourFight();
-    error BadAction();
     error FightClosed();
     error NoAttemptsLeft();
     error NotOver();
@@ -194,89 +195,42 @@ contract BlackBox is ZamaEthereumConfig {
         emit FightStarted(id, msg.sender, day);
     }
 
-    /// @param action BARRAGE, FOCUS, EMP, REPAIR or RECON
-    /// @param slot the hand slot played. A card that matches the action powers it up by 50%. The slot is
-    /// refilled from the day's encrypted deck either way.
-    function act(uint256 id, uint8 action, uint8 slot) external {
+    /// @notice Play one round. The move is an ENCRYPTED input: `move` = action + 4 * slot, where action is
+    /// BARRAGE, FOCUS, EMP or REPAIR and slot is the hand slot played (0-2). Nobody watching the chain can see
+    /// which move you made or which card you spent, so the day's best line cannot be copied from the
+    /// explorer, and the input proof is bound to your address, so your ciphertext cannot be replayed by
+    /// anyone else. A card that matches the action powers it up by 50%. The slot is refilled from the day's
+    /// encrypted deck.
+    /// @param scout true spends the round on RECON instead: no attack, but you (and only you) may decrypt the
+    /// boss's next move. The action bits of `move` are ignored; its slot is still the card you discard.
+    function act(uint256 id, externalEuint8 move, bytes calldata proof, bool scout) external {
         Fight storage f = _fights[id];
         if (f.player != msg.sender) revert NotYourFight();
-        if (action > RECON || slot >= HAND) revert BadAction();
         if (f.settled || f.round >= MAX_ROUNDS) revert FightClosed();
 
-        uint16 bossMax = bossMaxHp(bossTypeOf(f.day));
-        euint8 intent = f.intent;
-        ebool live = FHE.not(f.done);
-        ebool bonus = FHE.eq(f.hand[slot], action);
+        euint8 m = FHE.fromExternal(move, proof);
+        // RECON is encoded as 4, which matches no attack and no card
+        euint8 action = scout ? FHE.asEuint8(RECON) : FHE.and(m, uint8(3));
+        euint8 slot = FHE.shr(m, uint8(2));
+        ebool[3] memory s;
+        s[0] = FHE.eq(slot, uint8(0));
+        s[1] = FHE.eq(slot, uint8(1));
+        s[2] = FHE.not(FHE.or(s[0], s[1])); // any other slot value plays slot 2
 
-        ebool isStrike = FHE.eq(intent, STRIKE);
-        ebool isShield = FHE.eq(intent, SHIELD);
-        ebool isCharge = FHE.eq(intent, CHARGE);
-        ebool isSalvo = FHE.eq(intent, SALVO);
+        Turn memory t = _resolve(f, action, s);
+        _apply(f, t);
 
-        // -------- outgoing damage (to the boss)
-        euint16 out = _zero16();
-        if (action == BARRAGE) {
-            out = FHE.select(bonus, FHE.asEuint16(135), FHE.asEuint16(90));
-            out = FHE.select(isShield, FHE.div(out, 4), out); // the shield soaks a barrage
-        } else if (action == FOCUS) {
-            out = FHE.select(bonus, FHE.asEuint16(90), FHE.asEuint16(60));
-            out = FHE.select(isShield, FHE.add(out, FHE.div(out, 2)), out); // focus fire finds the gap
-        } else if (action == EMP) {
-            out = FHE.select(bonus, FHE.asEuint16(40), FHE.asEuint16(25));
-        }
-
-        // -------- incoming damage (to the base)
-        euint16 strikeDmg = FHE.select(f.charged, FHE.asEuint16(CHARGED_STRIKE_DMG), FHE.asEuint16(STRIKE_DMG));
-        euint16 incoming = FHE.select(isStrike, strikeDmg, FHE.select(isSalvo, FHE.asEuint16(SALVO_DMG), _zero16()));
-        if (action == EMP) incoming = FHE.select(isStrike, _zero16(), incoming); // an EMP kills the strike
-
-        euint16 heal = _zero16();
-        if (action == REPAIR) heal = FHE.select(bonus, FHE.asEuint16(130), FHE.asEuint16(85));
-
-        // a finished fight is frozen: later rounds change nothing
-        out = FHE.select(live, out, _zero16());
-        incoming = FHE.select(live, incoming, _zero16());
-        heal = FHE.select(live, heal, _zero16());
-
-        // -------- apply
-        euint16 bossHp = FHE.select(FHE.ge(f.bossHp, out), FHE.sub(f.bossHp, out), _zero16());
-        euint16 baseHp = FHE.min(FHE.add(f.baseHp, heal), BASE_MAX);
-        baseHp = FHE.select(FHE.ge(baseHp, incoming), FHE.sub(baseHp, incoming), _zero16());
-
-        ebool charged = FHE.select(isCharge, FHE.asEbool(true), FHE.select(isStrike, FHE.asEbool(false), f.charged));
-        if (action == EMP) charged = FHE.and(charged, FHE.not(isCharge)); // an EMP drains the charge-up
-        charged = FHE.select(live, charged, f.charged);
-
-        f.round++;
-        ebool nowDone = FHE.or(FHE.eq(bossHp, 0), FHE.eq(baseHp, 0));
-        if (f.round >= MAX_ROUNDS) nowDone = FHE.asEbool(true);
-        f.endRound = FHE.select(live, FHE.asEuint8(f.round), f.endRound);
-        ebool done = FHE.or(f.done, nowDone);
-
-        // score: only a kill scores. Base left + 45 per round to spare + 500 for the kill.
-        ebool won = FHE.eq(bossHp, 0);
-        euint16 spare = FHE.asEuint16(FHE.sub(uint8(MAX_ROUNDS), f.endRound));
-        euint16 score = FHE.add(FHE.add(baseHp, FHE.mul(spare, 45)), FHE.asEuint16(500));
-        f.score = FHE.select(won, score, _zero16());
-
-        f.lastIntent = FHE.select(live, intent, f.lastIntent);
-        f.lastToBoss = out;
-        f.lastToBase = incoming;
-        f.bossHp = bossHp;
-        f.baseHp = baseHp;
-        f.charged = charged;
-        f.done = done;
-
-        // refill the slot from the day's deck
-        f.hand[slot] = _card(_days[f.day].deck, f.drawn++);
+        // refill the played slot from the day's deck, without revealing which slot it was
+        euint8 drawn = _card(_days[f.day].deck, f.drawn++);
+        for (uint8 i = 0; i < HAND; i++) f.hand[i] = FHE.select(s[i], drawn, f.hand[i]);
 
         // the boss decides its next move, in the dark
-        f.intent = _intentFor(_days[f.day].mind, f.round, charged, bossHp, bossMax);
+        f.intent = _intentFor(_days[f.day].mind, f.round, f.charged, f.bossHp, bossMaxHp(bossTypeOf(f.day)));
 
         _grant(f);
-        if (action == RECON) FHE.allow(f.intent, msg.sender); // intel: only you may decrypt the next move
+        if (scout) FHE.allow(f.intent, msg.sender); // intel: only you may decrypt the next move
 
-        emit RoundPlayed(id, f.round, action, slot);
+        emit RoundPlayed(id, f.round, scout);
     }
 
     /// @notice Record a finished fight on the leaderboard. `cleartexts` and `proof` come from the relayer's
@@ -304,6 +258,76 @@ contract BlackBox is ZamaEthereumConfig {
     }
 
     // ------------------------------------------------------------------ internals
+    struct Turn {
+        euint8 intent;
+        euint16 out;
+        euint16 incoming;
+        euint16 heal;
+        ebool charged;
+    }
+
+    /// @dev the round's damage, all under encryption: the action, the card and the boss's intent stay hidden
+    function _resolve(Fight storage f, euint8 action, ebool[3] memory s) private returns (Turn memory t) {
+        t.intent = f.intent;
+        euint8 card = FHE.select(s[0], f.hand[0], FHE.select(s[1], f.hand[1], f.hand[2]));
+        ebool bonus = FHE.eq(card, action);
+
+        ebool isBarrage = FHE.eq(action, BARRAGE);
+        ebool isFocus = FHE.eq(action, FOCUS);
+        ebool isEmp = FHE.eq(action, EMP);
+
+        ebool isStrike = FHE.eq(t.intent, STRIKE);
+        ebool isShield = FHE.eq(t.intent, SHIELD);
+
+        // outgoing damage (to the boss): BARRAGE 90/135, FOCUS 60/90, EMP 25/40
+        euint16 lo = FHE.select(isBarrage, _c16(90), FHE.select(isFocus, _c16(60), FHE.select(isEmp, _c16(25), _zero16())));
+        euint16 hi = FHE.select(isBarrage, _c16(135), FHE.select(isFocus, _c16(90), FHE.select(isEmp, _c16(40), _zero16())));
+        euint16 out = FHE.select(bonus, hi, lo);
+        out = FHE.select(FHE.and(isShield, isBarrage), FHE.div(out, 4), out); // the shield soaks a barrage
+        t.out = FHE.select(FHE.and(isShield, isFocus), FHE.add(out, FHE.div(out, 2)), out); // focus finds the gap
+
+        // incoming damage (to the base)
+        euint16 strikeDmg = FHE.select(f.charged, _c16(CHARGED_STRIKE_DMG), _c16(STRIKE_DMG));
+        euint16 incoming = FHE.select(isStrike, strikeDmg, FHE.select(FHE.eq(t.intent, SALVO), _c16(SALVO_DMG), _zero16()));
+        t.incoming = FHE.select(FHE.and(isEmp, isStrike), _zero16(), incoming); // an EMP kills the strike
+
+        t.heal = FHE.select(FHE.eq(action, REPAIR), FHE.select(bonus, _c16(130), _c16(85)), _zero16());
+
+        ebool isCharge = FHE.eq(t.intent, CHARGE);
+        ebool charged = FHE.select(isCharge, FHE.asEbool(true), FHE.select(isStrike, FHE.asEbool(false), f.charged));
+        t.charged = FHE.and(charged, FHE.not(FHE.and(isEmp, isCharge))); // an EMP drains the charge-up
+    }
+
+    function _apply(Fight storage f, Turn memory t) private {
+        // a finished fight is frozen: later rounds change nothing
+        ebool live = FHE.not(f.done);
+        euint16 out = FHE.select(live, t.out, _zero16());
+        euint16 incoming = FHE.select(live, t.incoming, _zero16());
+        euint16 heal = FHE.select(live, t.heal, _zero16());
+
+        euint16 bossHp = FHE.select(FHE.ge(f.bossHp, out), FHE.sub(f.bossHp, out), _zero16());
+        euint16 baseHp = FHE.min(FHE.add(f.baseHp, heal), BASE_MAX);
+        baseHp = FHE.select(FHE.ge(baseHp, incoming), FHE.sub(baseHp, incoming), _zero16());
+
+        f.round++;
+        ebool nowDone = FHE.or(FHE.eq(bossHp, 0), FHE.eq(baseHp, 0));
+        if (f.round >= MAX_ROUNDS) nowDone = FHE.asEbool(true);
+        f.endRound = FHE.select(live, FHE.asEuint8(f.round), f.endRound);
+
+        // score: only a kill scores. Base left + 45 per round to spare + 500 for the kill.
+        euint16 spare = FHE.asEuint16(FHE.sub(uint8(MAX_ROUNDS), f.endRound));
+        euint16 score = FHE.add(FHE.add(baseHp, FHE.mul(spare, 45)), _c16(500));
+        f.score = FHE.select(FHE.eq(bossHp, 0), score, _zero16());
+
+        f.lastIntent = FHE.select(live, t.intent, f.lastIntent);
+        f.lastToBoss = out;
+        f.lastToBase = incoming;
+        f.bossHp = bossHp;
+        f.baseHp = baseHp;
+        f.charged = FHE.select(live, t.charged, f.charged);
+        f.done = FHE.or(f.done, nowDone);
+    }
+
     /// @dev card k of the deck: bits [2k, 2k+1]. The deck itself is never shared; only drawn cards are.
     function _card(euint32 deck, uint8 k) private returns (euint8) {
         return FHE.asEuint8(FHE.and(FHE.shr(deck, 2 * k), uint32(3)));
@@ -350,6 +374,10 @@ contract BlackBox is ZamaEthereumConfig {
 
     function _zero16() private returns (euint16) {
         return FHE.asEuint16(0);
+    }
+
+    function _c16(uint16 v) private returns (euint16) {
+        return FHE.asEuint16(v);
     }
 
     function _insertTop(uint32 day, address p, uint16 score) private {

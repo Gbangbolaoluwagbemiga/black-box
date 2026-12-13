@@ -2,6 +2,7 @@ import { ensureSepolia, pickWallet } from "./wallets";
 import { BrowserProvider, Contract, Eip1193Provider, JsonRpcSigner, Log, LogDescription } from "ethers";
 import {
   ACTION,
+  ACTION_NAMES,
   BASE_MAX,
   CARD_NAMES,
   INTENT_NAMES,
@@ -367,12 +368,25 @@ export class SepoliaBackend implements Backend {
   }
 
   async act(v: View, action: number, slot: number, step: Step) {
-    step("Confirm your move…");
-    const tx = await this.c.act(v.fightId, action, slot);
+    step("Encrypting your move in the browser…");
+    // the move and the card are sealed client-side with Zama's public key; the chain only ever sees a
+    // ciphertext plus a proof bound to this wallet, so no one can read or replay your line
+    const scout = action === ACTION.RECON;
+    const sealed = await this.inst
+      .createEncryptedInput(this.address, this.user)
+      .add8((scout ? 0 : action) + 4 * slot)
+      .encrypt();
+    step("Confirm your sealed move…");
+    const tx = await this.c.act(v.fightId, sealed.handles[0], sealed.inputProof, scout);
     step("Waiting for Sepolia to confirm…");
     await tx.wait();
     localStorage.setItem(this.lsKey(), JSON.stringify({ id: v.fightId, lastAction: action }));
-    return this.read(v.fightId, action, step, tx.hash, v.round + 1);
+    const next = await this.read(v.fightId, action, step, tx.hash, v.round + 1);
+    const h = sealed.handles[0];
+    const hex =
+      typeof h === "string" ? h : "0x" + Array.from(h as Uint8Array, (b) => b.toString(16).padStart(2, "0")).join("");
+    next.handles.unshift({ label: "your move (as sent)", handle: hex, clear: scout ? "RECON" : ACTION_NAMES[action] });
+    return next;
   }
 
   async settle(v: View, step: Step) {

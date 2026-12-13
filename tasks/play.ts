@@ -52,7 +52,12 @@ task("bb:play", "Play a Black Box fight end to end")
       const slot = Math.max(0, hand.indexOf(a));
       const t0 = Date.now();
       const before = Number(f.round);
-      const r2 = await (await bb.act(id, a, slot)).wait();
+      // the move is encrypted locally; only its ciphertext and proof go on-chain
+      const enc = await fhevm
+        .createEncryptedInput(d.address, me.address)
+        .add8((a === 4 ? 0 : a) + 4 * slot)
+        .encrypt();
+      const r2 = await (await bb.act(id, enc.handles[0], enc.inputProof, a === 4)).wait();
       // public RPCs can serve the previous block for a moment: wait until the new round is visible
       let g = await bb.getFight(id);
       while (Number(g.round) <= before) {
