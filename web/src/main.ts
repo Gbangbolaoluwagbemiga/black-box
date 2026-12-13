@@ -35,10 +35,40 @@ let deployment: { address: string } | null = null;
 let backend: Backend = new PracticeBackend();
 let view: View | null = null;
 let busy = false;
-let slot = 0;
 // what you have seen the boss do this day, by rhythm slot (round % 8)
 let intel: { seen: (number | null)[]; forced: boolean[]; wounded: boolean[] } = blankIntel();
 let log: { html: string }[] = [];
+// this fight's rounds, for the debrief
+let rounds: { r: number; a: number; i: number; out: number; inc: number }[] = [];
+
+/** What the boss will do next: decrypted by RECON, forced by a CHARGE, or predicted from the 8-move loop. */
+function forecast(v: View): { intent: number | null; how: string } {
+  if (v.intent !== null) return { intent: v.intent, how: "decrypted with RECON" };
+  if (v.lastIntent === INTENT.CHARGE && v.lastAction !== ACTION.EMP)
+    return { intent: INTENT.STRIKE, how: "it charged last round, so a 230 STRIKE is coming" };
+  const k = v.round % 8;
+  const s = intel.seen[k];
+  if (s === null) return { intent: null, how: `step ${k + 1} of the loop not seen yet` };
+  if (intel.forced[k]) return { intent: null, how: `step ${k + 1} was hidden by a forced STRIKE` };
+  const wounded = v.bossHp < Math.floor((v.bossMax * 3) / 10);
+  if (intel.wounded[k] && s === INTENT.SHIELD && !wounded)
+    return { intent: null, how: `step ${k + 1}: SHIELD or SALVO` };
+  return {
+    intent: wounded && s === INTENT.SALVO ? INTENT.SHIELD : s,
+    how: `step ${k + 1} of the loop was a ${INTENT_NAMES[s]}`,
+  };
+}
+
+/** The card a move uses: the matching one (+50%) or the least useful spare. */
+function pickSlot(hand: number[], a: number) {
+  const m = hand.indexOf(a);
+  if (m >= 0) return m;
+  const dup = hand.findIndex((c, i) => hand.indexOf(c) !== i);
+  if (dup >= 0) return dup;
+  for (const c of [ACTION.REPAIR, ACTION.EMP, ACTION.FOCUS, ACTION.BARRAGE])
+    if (hand.includes(c)) return hand.indexOf(c);
+  return 0;
+}
 
 function blankIntel() {
   return { seen: Array(8).fill(null), forced: Array(8).fill(false), wounded: Array(8).fill(false) };
@@ -117,7 +147,12 @@ function render() {
     box.innerHTML = `<span class="lbl">FIGHT OVER</span>`;
   } else if (v.intent === null) {
     box.className = "intent sealed";
-    box.innerHTML = `<span class="lbl">NEXT MOVE</span><span class="cipher" id="cipher"></span><span class="sub">encrypted · use RECON to decrypt</span>`;
+    const p = forecast(v);
+    box.innerHTML = `<span class="lbl">NEXT MOVE</span><span class="cipher" id="cipher"></span>${
+      p.intent !== null
+        ? `<span class="pred i${p.intent}">YOUR NOTES PREDICT <b>${INTENT_NAMES[p.intent]}</b></span><span class="sub">${p.how}</span>`
+        : `<span class="sub">encrypted · use RECON to decrypt</span>`
+    }`;
   } else {
     box.className = `intent i${v.intent}`;
     box.innerHTML = `<span class="lbl">RECON: NEXT MOVE</span><span class="ico">${INTENT_ICON[v.intent]}</span><b>${INTENT_NAMES[v.intent]}</b><span class="sub">${INTENT_BLURB[v.intent]}</span>`;
@@ -148,12 +183,26 @@ function render() {
   // hand
   $("#hand").innerHTML = v.hand
     .map(
-      (c, i) => `<button class="card c${c} ${i === slot ? "sel" : ""}" data-slot="${i}" ${v.done ? "disabled" : ""}>
-        <span class="ico">${ACTION_ICON[c]}</span><b>${CARD_NAMES[c]}</b><span class="sub">powers ${ACTION_NAMES[c]}</span></button>`,
+      (c, i) => `<div class="card c${c}" data-slot="${i}">
+        <span class="ico">${ACTION_ICON[c]}</span><b>${CARD_NAMES[c]}</b><span class="sub">+50% ${ACTION_NAMES[c]}</span></div>`,
     )
     .join("");
 
-  // actions with outcome previews against every possible boss move
+  // mission: the damage race, in plain words
+  const left = MAX_ROUNDS - v.round;
+  const need = left > 0 ? Math.ceil(v.bossHp / left) : Infinity;
+  const pace =
+    need <= 90
+      ? ["ON PACE", "g", "A BARRAGE every round gets there."]
+      : need <= 135
+        ? ["BEHIND", "a", "You need +50% cards, or FOCUS FIRE into SHIELDs."]
+        : ["OUT OF REACH", "r", "Even a +50% BARRAGE every round won't finish it."];
+  $("#mission").hidden = v.done;
+  $("#mission").innerHTML =
+    `<span class="lbl">MISSION</span><span>Destroy <b>${BOSSES[v.bossType]}</b>: <b>${v.bossHp} HP</b> left, <b>${left}</b> round${left === 1 ? "" : "s"} left. You need <b>${need === Infinity ? "–" : need}</b> damage a round.</span><span class="pace ${pace[1]}">${pace[0]}</span><span class="sub">${pace[2]}</span>`;
+
+  // orders: what each one does against the boss's next move (known, predicted or unknown)
+  const f = forecast(v);
   const knownCharged = v.lastIntent === INTENT.CHARGE && v.lastAction !== ACTION.EMP;
   const state = {
     bossHp: v.bossHp,
@@ -163,24 +212,52 @@ function render() {
     round: v.round,
     endRound: 0,
   };
-  $("#actions").innerHTML = ACTION_NAMES.map((name, a) => {
-    const bonus = v.hand[slot] === a;
-    const vs = [0, 1, 2, 3]
-      .filter((i) => v.intent === null || v.intent === i)
-      .map((i) => {
-        const r = resolve(state, a, bonus, i);
-        const parts = [
-          r.out ? `<b class="g">−${r.out}</b>` : "",
-          r.heal ? `<b class="g">+${r.heal}</b>` : "",
-          r.incoming ? `<b class="r">−${r.incoming}</b>` : "",
-        ].filter(Boolean);
-        return `<span class="vs i${i}" title="if the boss uses ${INTENT_NAMES[i]}">${INTENT_ICON[i]}${parts.join(" ") || "·"}</span>`;
-      })
-      .join("");
-    return `<button class="act ${bonus ? "bonus" : ""}" data-act="${a}" ${v.done ? "disabled" : ""}>
-      <span class="ico">${ACTION_ICON[a]}</span><span class="nm">${name}${bonus ? " <em>+50%</em>" : ""}</span>
-      <span class="sub">${ACTION_BLURB[a]}</span><span class="vsrow">${vs}</span></button>`;
-  }).join("");
+  let best = -1,
+    bestV = -Infinity;
+  const rows = ACTION_NAMES.map((name, a) => {
+    const bonus = v.hand.includes(a);
+    let line: string,
+      tag = "";
+    if (f.intent !== null) {
+      const r = resolve(state, a, bonus, f.intent);
+      line = `Boss <b class="g">−${r.out}</b> · You <b class="${r.incoming ? "r" : "g"}">−${r.incoming}</b>${r.heal ? ` · base <b class="g">+${r.heal}</b>` : ""}`;
+      const val =
+        r.out >= v.bossHp
+          ? 1e6
+          : r.incoming >= v.baseHp + r.heal
+            ? -1e6
+            : r.out - 0.3 * r.incoming + (v.baseHp < 400 ? 0.5 * r.heal : 0);
+      if (a !== ACTION.RECON && val > bestV) {
+        bestV = val;
+        best = a;
+      }
+      if (a === ACTION.EMP && f.intent === INTENT.SALVO) tag = "EMP can't stop a SALVO";
+      if (a === ACTION.RECON) tag = v.intent !== null ? "already decrypted" : "0 damage; your notes already predict it";
+    } else {
+      const rs = [0, 1, 2, 3].map((i) => resolve(state, a, bonus, i));
+      const o = rs.map((r) => r.out),
+        n = rs.map((r) => r.incoming);
+      const span = (xs: number[]) =>
+        Math.min(...xs) === Math.max(...xs) ? `${xs[0]}` : `${Math.min(...xs)}–${Math.max(...xs)}`;
+      line = `Boss <b class="g">−${span(o)}</b> · You <b class="r">−${span(n)}</b>${rs[0].heal ? ` · base <b class="g">+${rs[0].heal}</b>` : ""}`;
+      if (a === ACTION.RECON) tag = "0 damage, but reveals the next move";
+    }
+    if (a === ACTION.REPAIR) tag = tag || "0 damage";
+    return { a, name, bonus, line, tag };
+  });
+  $("#actions").innerHTML = rows
+    .map(
+      ({
+        a,
+        name,
+        bonus,
+        line,
+        tag,
+      }) => `<button class="act ${bonus ? "bonus" : ""} ${a === best ? "best" : ""}" data-act="${a}" ${v.done ? "disabled" : ""}>
+      <span class="ico">${ACTION_ICON[a]}</span><span class="nm">${name}${bonus ? " <em>+50%</em>" : ""}${a === best ? " <strong>★ SUGGESTED</strong>" : ""}</span>
+      <span class="sub">${ACTION_BLURB[a]}</span><span class="out">${line}</span>${tag ? `<span class="warn">${tag}</span>` : ""}</button>`,
+    )
+    .join("");
 
   // what the chain sees
   $("#chain").innerHTML = v.handles
@@ -199,10 +276,28 @@ function render() {
     const won = v.bossHp === 0;
     end.innerHTML = `<h2>${won ? "BOSS DOWN" : v.baseHp === 0 ? "BASE LOST" : "OUT OF ROUNDS"}</h2>
       <p class="big">${v.score}</p><p class="sub">${won ? "base HP left + 45 per spare round + 500 for the kill" : "only a kill scores"}</p>
+      <p class="debrief">${debrief(v)}</p>
       <button id="settle" class="primary">${backend.kind === "sepolia" ? "PUBLISH PROVEN SCORE" : "RECORD PRACTICE SCORE"}</button>
       <p class="sub">${backend.kind === "sepolia" ? "Zama's KMS decrypts only [fight over, score] and signs it. The contract checks the signatures before the leaderboard accepts it." : ""}</p>`;
   }
   animateCipher();
+}
+
+function debrief(v: View) {
+  const zero = rounds.filter((x) => x.out === 0);
+  const zl = zero.map((x) => `R${x.r} ${ACTION_NAMES[x.a]}`).join(", ");
+  const empSalvo = rounds.some((x) => x.a === ACTION.EMP && x.i === INTENT.SALVO);
+  if (v.bossHp === 0) {
+    const dealt = rounds.reduce((t, x) => t + x.out, 0);
+    return `You won with ${v.baseHp} base HP left${dealt ? `, dealing ${dealt} damage` : ""}. Finish in fewer rounds and keep more base for a higher score.`;
+  }
+  if (v.baseHp === 0)
+    return `Your base fell. A STRIKE hits for 110, or 230 right after a CHARGE, and EMP cancels a STRIKE. Save EMP for the big ones.`;
+  const parts = [`The boss had <b>${v.bossHp} HP</b> left when the rounds ran out.`];
+  if (zero.length) parts.push(`${zero.length} turn${zero.length > 1 ? "s" : ""} dealt no damage (${zl}).`);
+  if (empSalvo) parts.push("EMP can't stop a SALVO, so it saved nothing there.");
+  if (v.bossHp <= 135) parts.push("One more BARRAGE would have finished it.");
+  return parts.join(" ");
 }
 
 async function renderLobby() {
@@ -270,6 +365,7 @@ function note(v: View, action: number | null) {
   const r = (v.round - 1) % 8;
   const was = view; // state before the move
   intel.seen[r] = v.lastIntent;
+  rounds.push({ r: v.round, a: action, i: v.lastIntent, out: v.lastOut, inc: v.lastIn });
   intel.forced[r] = !!was && was.lastIntent === INTENT.CHARGE && was.lastAction !== ACTION.EMP;
   intel.wounded[r] = !!was && was.bossHp < Math.floor((was.bossMax * 3) / 10);
   saveIntel();
@@ -283,7 +379,7 @@ function note(v: View, action: number | null) {
 async function start() {
   await run(async () => {
     log = [];
-    slot = 0;
+    rounds = [];
     view = await backend.start((m) => status(m));
     loadIntel();
     status(
@@ -296,7 +392,7 @@ async function start() {
 async function act(a: number) {
   if (!view || view.done) return;
   await run(async () => {
-    const next = await backend.act(view!, a, slot, (m) => status(m));
+    const next = await backend.act(view!, a, pickSlot(view!.hand, a), (m) => status(m));
     note(next, a);
     view = next;
     render();
@@ -328,6 +424,7 @@ async function goLive() {
     backend = await SepoliaBackend.connect(deployment!.address, (m) => status(m));
     view = await backend.resume();
     log = [];
+    rounds = [];
     if (view) loadIntel();
     status(view ? "Resumed your fight." : "Wallet connected. Ready.", "ok");
   });
@@ -347,7 +444,6 @@ document.addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
   const card = t.closest<HTMLElement>("[data-slot]");
   if (card && !busy) {
-    slot = Number(card.dataset.slot);
     render();
     return;
   }
@@ -363,10 +459,7 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (!view || view.done || busy) return;
-  if (["1", "2", "3"].includes(e.key)) {
-    slot = Number(e.key) - 1;
-    render();
-  }
+  if (["1", "2", "3"].includes(e.key)) render();
   const k = "qwert".indexOf(e.key.toLowerCase());
   if (k >= 0) void act(k);
 });

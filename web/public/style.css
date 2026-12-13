@@ -150,3 +150,17 @@ dialog code{font-family:var(--mono);color:var(--violet)}
 #wallets .wopt:hover{border-color:var(--gold)}
 #wallets .wopt img,#wallets .wdot{width:28px;height:28px;border-radius:8px;flex:none}
 #wallets .wdot{background:var(--line)}
+
+.howto{margin:6px 0 18px;padding-left:20px;max-width:640px;color:#c8d3e3;line-height:1.5}
+.howto li{margin:6px 0}
+.mission{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:10px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.mission .sub{grid-column:2/-1}
+.pace{font-family:var(--mono);font-weight:800;font-size:11px;letter-spacing:.12em;padding:3px 8px;border-radius:6px;border:1px solid currentColor}
+.pace.a{color:var(--amber)}
+.act .out{grid-column:1/-1;font-size:13px;margin-top:4px}
+.act .warn{grid-column:1/-1;font-size:11px;color:var(--amber)}
+.act.best{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
+.act .nm strong{font-family:var(--mono);font-size:10px;color:var(--green);letter-spacing:.08em;margin-left:6px}
+.intent .pred{font-family:var(--mono);font-size:11px;letter-spacing:.06em;margin-top:4px}
+.debrief{max-width:520px;margin:6px auto 12px;font-size:14px;line-height:1.5;color:#c8d3e3}
+.card{cursor:default}
