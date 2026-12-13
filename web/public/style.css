@@ -17,6 +17,7 @@ body{background:
   repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0 1px,transparent 1px 4px),var(--bg)}
 body.busy{cursor:progress}
 body.busy button{pointer-events:none;opacity:.6}
+body.busy #wallets button{pointer-events:auto;opacity:1}
 a{color:var(--sky)}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -142,3 +143,10 @@ dialog code{font-family:var(--mono);color:var(--violet)}
 @keyframes hurt{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 2px #ff6b6b,0 0 24px #ff6b6b}}
 .stagebox .float{position:absolute;left:38%;top:40%;font-family:var(--mono);font-weight:800;font-size:28px;color:var(--green);text-shadow:0 2px 12px #000;animation:float 1.1s ease-out forwards;pointer-events:none}
 @keyframes float{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-60px)}}
+
+#wallets{min-width:340px}
+#wallets .wlist{display:grid;gap:8px;margin:14px 0}
+#wallets .wopt{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-weight:600;text-align:left}
+#wallets .wopt:hover{border-color:var(--gold)}
+#wallets .wopt img,#wallets .wdot{width:28px;height:28px;border-radius:8px;flex:none}
+#wallets .wdot{background:var(--line)}

@@ -1,3 +1,4 @@
+import { ensureSepolia, pickWallet } from "./wallets";
 import { BrowserProvider, Contract, Eip1193Provider, JsonRpcSigner, Log, LogDescription } from "ethers";
 import {
   ACTION,
@@ -153,7 +154,7 @@ export class PracticeBackend implements Backend {
 // ===================================================================== Sepolia (real FHE)
 declare global {
   interface Window {
-    ethereum?: Eip1193Provider;
+    ethereum?: unknown;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped UMD global from Zama's relayer SDK
     relayerSDK?: any;
   }
@@ -200,15 +201,16 @@ export class SepoliaBackend implements Backend {
   }
 
   private async init(step: Step) {
-    if (!window.ethereum) throw new Error("No wallet found. Install MetaMask (or any injected wallet) to play live.");
+    step("Choose a wallet…");
+    const eth = await pickWallet();
     step("Connecting wallet…");
-    await window.ethereum.request({ method: "eth_requestAccounts" });
-    const chain = parseInt(await window.ethereum.request({ method: "eth_chainId" }), 16);
+    await eth.request({ method: "eth_requestAccounts" });
+    const chain = parseInt(String(await eth.request({ method: "eth_chainId" })), 16);
     if (chain !== SEPOLIA) {
       step("Switching to Sepolia…");
-      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0xaa36a7" }] });
+      await ensureSepolia(eth);
     }
-    const provider = new BrowserProvider(window.ethereum);
+    const provider = new BrowserProvider(eth as Eip1193Provider);
     this.signer = await provider.getSigner();
     this.user = await this.signer.getAddress();
     this.c = new Contract(this.address, ABI, this.signer);
@@ -216,7 +218,7 @@ export class SepoliaBackend implements Backend {
     const sdk = window.relayerSDK;
     if (!sdk) throw new Error("Zama relayer SDK failed to load.");
     await sdk.initSDK();
-    this.inst = await sdk.createInstance({ ...sdk.SepoliaConfig, network: window.ethereum });
+    this.inst = await sdk.createInstance({ ...sdk.SepoliaConfig, network: eth });
   }
 
   /** One wallet signature unlocks decryption of your own values for a day. */
