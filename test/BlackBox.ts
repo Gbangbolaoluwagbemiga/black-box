@@ -2,7 +2,7 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import { FhevmType } from "@fhevm/hardhat-plugin";
 import { expect } from "chai";
 import { ethers, fhevm } from "hardhat";
-import { NightwireBlackBox } from "../types";
+import { BlackBox } from "../types";
 import { ACTION, BASE_MAX, MAX_ROUNDS, State, bossMaxHp, bossTypeOf, resolve } from "../shared/rules";
 
 // handle indexes returned by getFight
@@ -18,8 +18,8 @@ const H = {
   intent: 10,
 };
 
-describe("NightwireBlackBox", function () {
-  let bb: NightwireBlackBox;
+describe("BlackBox", function () {
+  let bb: BlackBox;
   let addr: string;
   let alice: HardhatEthersSigner, bob: HardhatEthersSigner;
 
@@ -29,7 +29,7 @@ describe("NightwireBlackBox", function () {
 
   beforeEach(async function () {
     if (!fhevm.isMock) this.skip();
-    bb = (await (await ethers.getContractFactory("NightwireBlackBox")).deploy()) as unknown as NightwireBlackBox;
+    bb = (await (await ethers.getContractFactory("BlackBox")).deploy()) as unknown as BlackBox;
     addr = await bb.getAddress();
   });
 

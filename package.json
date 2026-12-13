@@ -1,6 +1,6 @@
 {
-  "name": "nightwire-blackbox",
-  "description": "Nightwire: Black Box — a daily boss fight whose mind is encrypted on-chain with Zama FHE",
+  "name": "black-box",
+  "description": "Black Box — a daily boss fight whose mind is encrypted on-chain with Zama FHE",
   "version": "0.4.1",
   "engines": {
     "node": ">=20",
@@ -88,7 +88,7 @@
     "web:prep": "node scripts/prep-web.mjs",
     "web:dev": "npm run web:prep && vite --config web/vite.config.mjs",
     "web:build": "npm run web:prep && vite build --config web/vite.config.mjs",
-    "web:deploy": "npm run web:build && cd web/dist && vercel link --yes --project nightwire-blackbox && rm -f .env.local && vercel deploy --prod --yes"
+    "web:deploy": "npm run web:build && cd web/dist && vercel link --yes --project blackbox-zama && rm -f .env.local && vercel deploy --prod --yes"
   },
   "overrides": {
     "ws@>=7.0.0 <7.5.10": ">=7.5.10",

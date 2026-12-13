@@ -1,15 +1,15 @@
-# Nightwire: Black Box
+# Black Box
 
 **The boss thinks in the dark.** A daily on-chain boss fight where the boss's mind is encrypted with Zama FHE. Nobody
 can read it: not players, not other contracts, not the developer.
 
 Built for the Zama Developer Program, Season 5: Confidential Gaming. Deployed on Ethereum Sepolia.
 
-- Live game: https://nightwire-blackbox.vercel.app
+- Live game: https://blackbox-zama.vercel.app
 - Contract (Sepolia):
-  [`0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3`](https://eth-sepolia.blockscout.com/address/0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3?tab=contract),
-  source verified (exact match) on
-  [Sourcify](https://repo.sourcify.dev/11155111/0xc72F26408A127602Ec9949A0Aa9C57ff20304EE3) and Blockscout
+  [`0x6cd114704e635103e62F207316c9FAfd7bB74533`](https://eth-sepolia.blockscout.com/address/0x6cd114704e635103e62F207316c9FAfd7bB74533?tab=contract),
+  source verified on [Sourcify](https://repo.sourcify.dev/11155111/0x6cd114704e635103e62F207316c9FAfd7bB74533) and
+  Blockscout
 - Demo video: _link added at submission_
 
 ## The idea
@@ -59,9 +59,9 @@ attacking wins 6–45%.
 ## Layout
 
 ```
-contracts/NightwireBlackBox.sol   the game (FHE logic, ACL, settle, daily top 10)
+contracts/BlackBox.sol           the game (FHE logic, ACL, settle, daily top 10)
 shared/rules.ts                   plain-text copy of the rules, used by the tests and the UI previews
-test/NightwireBlackBox.ts         mock-mode tests: rules match every round, privacy, RECON, settle, guards
+test/BlackBox.ts                  mock-mode tests: rules match every round, privacy, RECON, settle, guards
 tasks/play.ts                     plays a full fight through the real relayer (bb:play)
 web/                              the game client (Vite + ethers + @zama-fhe/relayer-sdk)
 ```
@@ -85,7 +85,7 @@ a round uses about 3.7M gas and settling about 0.38M. A full fight on Sepolia, i
 decryption, takes 15–30 seconds per round.
 
 Built on [zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template). The fonts and the
-war-machine palette come from the original Nightwire game.
+war-machine palette are reused from my earlier, unrelated match-3 game.
 
 ## License
 

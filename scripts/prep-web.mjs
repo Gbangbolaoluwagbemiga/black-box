@@ -9,7 +9,7 @@ renameSync(`${out}/relayer-sdk-js.umd.cjs`, `${out}/relayer-sdk-js.umd.js`);
 // the bundle fetches its wasm and worker from the site root ("/tfhe_bg.wasm")
 for (const f of ["tfhe_bg.wasm", "kms_lib_bg.wasm", "workerHelpers.js"]) cpSync(`${out}/${f}`, `web/public/${f}`);
 
-const art = "artifacts/contracts/NightwireBlackBox.sol/NightwireBlackBox.json";
+const art = "artifacts/contracts/BlackBox.sol/BlackBox.json";
 if (!existsSync(art)) throw new Error("Run `npx hardhat compile` first.");
 writeFileSync("web/src/abi.json", JSON.stringify(JSON.parse(readFileSync(art, "utf8")).abi, null, 1));
 console.log("web prepared");

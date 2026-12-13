@@ -4,8 +4,8 @@ import { HardhatRuntimeEnvironment } from "hardhat/types";
 
 const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
   const { deployer } = await hre.getNamedAccounts();
-  const d = await hre.deployments.deploy("NightwireBlackBox", { from: deployer, log: true });
-  console.log(`NightwireBlackBox: ${d.address}`);
+  const d = await hre.deployments.deploy("BlackBox", { from: deployer, log: true });
+  console.log(`BlackBox: ${d.address}`);
   if (hre.network.name === "sepolia") {
     writeFileSync(
       "web/public/deployment.json",
@@ -18,5 +18,5 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
   }
 };
 export default func;
-func.id = "deploy_nightwire_blackbox";
-func.tags = ["NightwireBlackBox"];
+func.id = "deploy_black_box";
+func.tags = ["BlackBox"];

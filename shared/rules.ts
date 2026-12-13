@@ -1,4 +1,4 @@
-// Plain-text mirror of the rules in contracts/NightwireBlackBox.sol. The contract computes all of this under
+// Plain-text mirror of the rules in contracts/BlackBox.sol. The contract computes all of this under
 // FHE; this copy lets the tests check every round and lets the UI preview what an action would do.
 
 export const ACTION = { BARRAGE: 0, FOCUS: 1, EMP: 2, REPAIR: 3, RECON: 4 } as const;

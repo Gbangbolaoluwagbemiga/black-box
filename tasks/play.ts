@@ -10,9 +10,9 @@ task("bb:play", "Play a Black Box fight end to end")
   .setAction(async ({ rounds, settle, fight }, hre) => {
     const { ethers, deployments, fhevm } = hre;
     await fhevm.initializeCLIApi();
-    const d = await deployments.get("NightwireBlackBox");
+    const d = await deployments.get("BlackBox");
     const [me] = await ethers.getSigners();
-    const bb = await ethers.getContractAt("NightwireBlackBox", d.address, me);
+    const bb = await ethers.getContractAt("BlackBox", d.address, me);
     const NAMES = ["STRIKE", "SHIELD", "CHARGE", "SALVO"],
       ACTS = ["BARRAGE", "FOCUS", "EMP", "REPAIR", "RECON"];
     // the relayer checks ACLs against its own RPC, which can trail the block we just mined: retry briefly

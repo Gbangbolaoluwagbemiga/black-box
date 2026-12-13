@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {FHE, ebool, euint8, euint16, euint32} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
-/// @title Nightwire: Black Box
+/// @title Black Box
 /// @notice A daily boss fight where the boss's mind is encrypted. Each UTC day the contract draws a hidden
 /// mind and a hidden munitions deck with on-chain FHE randomness. Nobody can read them: not players, not the
 /// deployer. Every player that day faces the same mind and the same draw order, so the fight is identical for
@@ -18,7 +18,7 @@ import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 ///  - every hit point, damage roll and score, all computed homomorphically
 /// Only the final score and the "fight over" flag are ever made public, and the leaderboard accepts them
 /// only with a KMS decryption proof verified on-chain.
-contract NightwireBlackBox is ZamaEthereumConfig {
+contract BlackBox is ZamaEthereumConfig {
     // ------------------------------------------------------------------ rules
     uint8 public constant BARRAGE = 0;
     uint8 public constant FOCUS = 1;

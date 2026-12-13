@@ -43,7 +43,7 @@ let log: { html: string }[] = [];
 function blankIntel() {
   return { seen: Array(8).fill(null), forced: Array(8).fill(false), wounded: Array(8).fill(false) };
 }
-const intelKey = () => (view ? `bb:intel:${backend.kind}:${view.day}` : "");
+const intelKey = () => (view ? `bb:intel:${backend.kind}:${deployment?.address ?? ""}:${view.day}` : "");
 function loadIntel() {
   // practice draws a new mind every fight, so its notes reset; the live mind is shared all day
   if (backend.kind === "practice" || !view) {

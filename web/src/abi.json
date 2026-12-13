@@ -695,7 +695,7 @@
       "type": "uint16"
      }
     ],
-    "internalType": "struct NightwireBlackBox.Entry[]",
+    "internalType": "struct BlackBox.Entry[]",
     "name": "",
     "type": "tuple[]"
    }
