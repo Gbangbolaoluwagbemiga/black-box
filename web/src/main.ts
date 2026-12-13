@@ -11,6 +11,7 @@ import {
 } from "../../shared/rules";
 import { ACTION_ICON, INTENT_ICON, bossSvg } from "./art";
 import { Backend, PracticeBackend, SepoliaBackend, View } from "./backend";
+import { initHero } from "./hero";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -309,7 +310,8 @@ async function renderLobby() {
   const left = await backend.attemptsLeft().catch(() => 0);
   $("#attempts").textContent = left === Infinity ? "unlimited practice" : `${left} of 3 attempts left today`;
   $<HTMLButtonElement>("#start").disabled = left <= 0;
-  $("#start").textContent = backend.kind === "sepolia" ? "ENTER TODAY'S BLACK BOX" : "START PRACTICE FIGHT";
+  $("#start").textContent = backend.kind === "sepolia" ? "ENTER TODAY'S BLACK BOX" : "PLAY FREE · TRAINING";
+  $("#ctaLive").hidden = backend.kind === "sepolia";
   const day = Math.floor(Date.now() / 86_400_000);
   $("#todayBoss").textContent = BOSSES[day % 8];
 }
@@ -450,6 +452,11 @@ document.addEventListener("click", (e) => {
   const a = t.closest<HTMLElement>("[data-act]");
   if (a) return void act(Number(a.dataset.act));
   if (t.closest("#start")) return void start();
+  if (t.closest("#ctaLive")) return void goLive();
+  if (t.closest('[data-go="start"]')) {
+    scrollTo({ top: 0, behavior: "smooth" });
+    return void start();
+  }
   if (t.closest("#settle")) return void settle();
   if (t.closest("#modeLive")) return void goLive();
   if (t.closest("#modePractice")) return goPractice();
@@ -473,5 +480,6 @@ document.addEventListener("keydown", (e) => {
   } catch {
     deployment = null;
   }
+  initHero(Math.floor(Date.now() / 86_400_000) % 8);
   render();
 })();

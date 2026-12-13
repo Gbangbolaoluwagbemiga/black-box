@@ -24,27 +24,87 @@
 
     <!-- ============================================================ lobby -->
     <section id="lobby">
-      <div class="hero">
-        <h1>The boss thinks <span>in the dark.</span></h1>
-        <p>
-          Every day the contract draws a boss mind and a munitions deck with <b>encrypted on-chain randomness</b>.
-          Nobody can read them: not you, not other players, not the developer. Everyone fights the same hidden mind.
-        </p>
-        <ol class="howto">
-          <li><b>Destroy the boss in 12 rounds.</b> It has about 900 HP, so you need roughly 75 damage a round. Only a kill scores.</li>
-          <li><b>Its mind is a hidden loop of 8 moves.</b> The loop repeats, and it's the same for everyone all day. Every move you see is noted, and the game predicts it when it comes round again.</li>
-          <li><b>Counter it.</b> BARRAGE hits hardest, FOCUS FIRE breaks SHIELDs, EMP cancels a STRIKE. RECON decrypts the next move, but costs you a turn.</li>
-        </ol>
-        <div class="today"><span class="lbl">TODAY'S BOSS</span><b id="todayBoss"></b></div>
-        <button id="start" class="primary">START</button>
-        <p class="sub" id="attempts"></p>
-        <p id="lobbyMsg"></p>
+      <div class="heroWrap">
+        <canvas id="rain" aria-hidden="true"></canvas>
+        <div class="hero">
+          <div class="heroCopy">
+            <p class="eyebrow"><span class="dot"></span> ZAMA FHE · LIVE ON SEPOLIA · NEW BOSS EVERY DAY</p>
+            <h1>The boss thinks <span>in the dark.</span></h1>
+            <p class="lead">
+              Its mind is encrypted on-chain. Nobody can read it: not you, not other players, not even the developer.
+              You get <b>12 rounds</b> to learn its hidden pattern and destroy it.
+            </p>
+            <div class="ctas">
+              <button id="start" class="primary">START</button>
+              <button id="ctaLive" class="second">ENTER TODAY'S BLACK BOX <small>LIVE · SEPOLIA</small></button>
+            </div>
+            <p class="sub" id="attempts"></p>
+            <p id="lobbyMsg"></p>
+            <div class="facts">
+              <div><b>12</b><span>rounds to kill it</span></div>
+              <div><b>8</b><span>moves in its hidden loop</span></div>
+              <div><b>3</b><span>live attempts a day</span></div>
+              <div><b>0</b><span>people who can read it</span></div>
+            </div>
+          </div>
+          <div class="heroStage" aria-hidden="true">
+            <div class="vault">
+              <div class="vaultHead"><span class="lbl">TODAY'S BOSS</span><b id="todayBoss"></b></div>
+              <div class="vaultArt"><div id="heroBoss"></div><div class="scan"></div></div>
+              <div class="mind" id="heroMind"><span class="lbl">NEXT MOVE</span><span class="cipher" id="heroCipher"></span><span class="reveal" id="heroReveal"></span></div>
+              <div class="loopRow"><span class="lbl">ITS HIDDEN LOOP</span><div id="heroLoop" class="heroLoop"></div></div>
+            </div>
+          </div>
+        </div>
+        <a class="scrollHint" href="#howSec" aria-label="How it works">HOW A FIGHT WORKS ↓</a>
       </div>
-      <aside class="panel">
-        <h3>TODAY'S PROVEN SCORES</h3>
-        <ol id="board"></ol>
-        <p class="sub" id="contract"></p>
-      </aside>
+
+      <section class="band reveal" id="howSec">
+        <h2>How a fight works</h2>
+        <div class="steps">
+          <div class="step"><span class="num">01</span><h3>Destroy it in 12 rounds</h3><p>The boss has 900 HP or more, so you need at least 75 damage a round. Only a kill scores.</p></div>
+          <div class="step"><span class="num">02</span><h3>Learn its hidden loop</h3><p>Its mind is a loop of 8 moves that repeats. Every move you see is noted, and the game predicts it when it comes round again.</p></div>
+          <div class="step"><span class="num">03</span><h3>Peek with RECON</h3><p>Spend a turn and the contract lets <i>your key alone</i> decrypt its next move. Nobody else learns it.</p></div>
+          <div class="step"><span class="num">04</span><h3>Prove your score</h3><p>Only "fight over" and your score are ever decrypted. Zama's KMS signs them and the contract checks the proof.</p></div>
+        </div>
+      </section>
+
+      <section class="band split reveal">
+        <div>
+          <h2>The chain holds ciphertext. <span>You hold the key.</span></h2>
+          <p class="lead">Every hit point, every card and every boss decision is computed on encrypted numbers with Zama FHE. Your wallet can decrypt only what's yours.</p>
+        </div>
+        <div class="seen">
+          <div class="seenHead"><span class="lbl">WHAT THE CHAIN STORES</span><span class="lbl">WHAT YOU SEE</span></div>
+          <div class="seenRow"><code class="scr"></code><span><b>Boss mind</b> never revealed</span></div>
+          <div class="seenRow"><code class="scr"></code><span><b>Boss HP</b> 765 <i>· only you</i></span></div>
+          <div class="seenRow"><code class="scr"></code><span><b>Your hand</b> ROCKET · PULSE · SHELL <i>· only you</i></span></div>
+          <div class="seenRow"><code class="scr"></code><span><b>Next move</b> sealed, until you RECON</span></div>
+          <div class="seenRow pub"><code>1425</code><span><b>Score</b> public, proven by Zama's KMS</span></div>
+        </div>
+      </section>
+
+      <section class="band reveal">
+        <h2>Read it, then counter it</h2>
+        <div class="cheat">
+          <div class="cheatCol"><span class="lbl">THE BOSS CAN</span><div id="cheatBoss"></div></div>
+          <div class="cheatCol"><span class="lbl">YOU CAN</span><div id="cheatYou"></div></div>
+        </div>
+      </section>
+
+      <section class="band board reveal">
+        <div class="panel">
+          <h3>TODAY'S PROVEN SCORES</h3>
+          <ol id="board"></ol>
+          <p class="sub" id="contract"></p>
+        </div>
+        <div class="finalCta">
+          <h2>Can you crack today's mind?</h2>
+          <p class="lead">Practice is free and needs no wallet. The live fight is on Sepolia, with three attempts a day.</p>
+          <button class="primary" data-go="start">PLAY NOW</button>
+        </div>
+      </section>
+      <footer class="foot">Built for the Zama Developer Program, Season 5 · <a href="https://github.com/Gbangbolaoluwagbemiga/black-box" target="_blank" rel="noopener">source</a></footer>
     </section>
 
     <!-- ============================================================ arena -->
