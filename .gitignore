@@ -31,3 +31,6 @@ web/public/tfhe_bg.wasm
 web/public/kms_lib_bg.wasm
 web/public/workerHelpers.js
 SUBMISSION.md
+
+# demo video pipeline: raw footage (~1 GB), recordings and scripts stay local
+video/
