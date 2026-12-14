@@ -7,6 +7,8 @@ hidden pattern, not by reading the contract.
 
 Built for the **Zama Developer Program, Season 5: Confidential Gaming**. Deployed on **Ethereum Sepolia**.
 
+> **This project is not audited, endorsed or operated by Zama. Use at your own risk.**
+
 |            |                                                                                                                                                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Play it    | **https://blackbox-zama.vercel.app** (practice needs no wallet; the live fight uses a Sepolia wallet)                                                                                                                                                                                      |
@@ -277,6 +279,8 @@ npx hardhat bb:play --network sepolia     # plays a complete fight from the CLI,
   proof-of-personhood check would close that; it's out of scope for this entry.
 - **Timing is public.** Anyone can see _when_ you played and whether a round was RECON, though not what you did.
 - **Testnet only.** This is a Sepolia game for the Zama Developer Program.
+- **No tokens.** There are no stakes, prizes or balances in the game, so it doesn't use ERC-7984 confidential tokens
+  (the brief asks for them only where applicable). An encrypted entry fee in ERC-7984 would be the natural next step.
 
 ---
 
