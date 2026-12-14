@@ -219,7 +219,8 @@ export class SepoliaBackend implements Backend {
     const sdk = window.relayerSDK;
     if (!sdk) throw new Error("Zama relayer SDK failed to load.");
     await sdk.initSDK();
-    this.inst = await sdk.createInstance({ ...sdk.SepoliaConfig, network: eth });
+    // Zama's relayer serves the v2 API only (the v1 routes were retired): use the SDK's v2 preset
+    this.inst = await sdk.createInstance({ ...(sdk.SepoliaConfigV2 ?? sdk.SepoliaConfig), network: eth });
   }
 
   /** One wallet signature unlocks decryption of your own values for a day. */
